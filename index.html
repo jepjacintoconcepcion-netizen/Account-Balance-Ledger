@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Ledger" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Account Balance Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[#F4F6F9] text-slate-900 min-h-screen antialiased selection:bg-slate-900/15 selection:text-slate-900">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-sky-50/95 backdrop-blur border-b border-sky-200/80 shadow-2xs">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3 flex flex-col items-center justify-center gap-3">
+        <div class="flex items-center justify-center gap-3 min-w-0 text-center">
+          <div class="w-10 h-10 rounded-xl bg-sky-100 border border-sky-200 flex items-center justify-center text-sky-700 shadow-xs shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2.5"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+          </div>
+          <div class="min-w-0 text-left">
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+                Account Balance Ledger
+              </h1>
+              <button
+                id="syncStatusBtn"
+                type="button"
+                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center gap-1.5 transition"
+                title="Tap to force cloud sync"
+              >
+                <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                <span id="syncLabel">Local Mode</span>
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 truncate text-center">
+              RAK Bank &middot; Tabby Cash &middot; Cash On Hand
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0 pt-1 sm:pt-0">
+          <button
+            id="installAppBtn"
+            type="button"
+            class="hidden w-[104px] h-10 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition shadow-2xs shrink-0"
+          >
+            Install
+          </button>
+
+          <button
+            id="pdfReportBtn"
+            type="button"
+            class="w-[104px] h-10 rounded-xl text-sm font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-rose-600 flex items-center justify-center gap-1.5 transition shadow-2xs shrink-0"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="12" y1="12" x2="12" y2="18"></line>
+              <polyline points="9 15 12 18 15 15"></polyline>
+            </svg>
+            <span>PDF</span>
+          </button>
+
+          <button
+            id="openAddModalBtn"
+            type="button"
+            class="w-[104px] h-10 rounded-xl text-sm font-semibold bg-slate-950 hover:bg-slate-800 text-white flex items-center justify-center transition shadow-2xs shrink-0"
+          >
+            + Entry
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs (Underline style) -->
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 flex justify-center gap-8">
+        <button
+          id="tabOverview"
+          type="button"
+          class="py-3 text-sm font-semibold text-slate-900 border-b-2 border-slate-950 transition"
+        >
+          Overview &amp; Balances
+        </button>
+        <button
+          id="tabTransactions"
+          type="button"
+          class="py-3 text-sm font-semibold text-slate-500 hover:text-slate-900 border-b-2 border-transparent transition"
+        >
+          Transactions
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast / Message Banner -->
+    <div id="toastBanner" class="hidden max-w-4xl w-full mx-auto px-4 sm:px-6 pt-3">
+      <div id="toastInner" class="rounded-xl px-4 py-2.5 text-sm font-medium border flex items-center justify-between gap-3 bg-white border-slate-200 text-slate-800 shadow-2xs">
+        <span id="toastText"></span>
+        <button id="toastCloseBtn" type="button" class="text-xs text-slate-500 hover:text-slate-900">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+      <!-- Overview View -->
+      <section id="overviewView" class="space-y-4">
+        <div id="combinedHeroCard" class="max-w-xl mx-auto w-full relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white border border-slate-700/50 px-5 py-4 sm:px-6 sm:py-5 shadow-md">
+          <div class="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-white/10 blur-xl"></div>
+          <div class="pointer-events-none absolute -left-8 -bottom-12 w-32 h-32 rounded-full bg-black/25 blur-xl"></div>
+
+          <div class="relative flex items-start justify-between gap-2">
+            <div>
+              <p class="text-sm font-bold tracking-wide text-white">Combined Balance</p>
+              <p class="text-[11px] font-medium tracking-wider text-white/70 mt-0.5">All 3 Accounts &bull; Total AED</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <svg class="w-5 h-5 text-white/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+              </svg>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-widest bg-white/15 border border-white/20 text-white">TOTAL</span>
+            </div>
+          </div>
+
+          <div class="relative flex items-center justify-between gap-3 mt-4">
+            <div>
+              <p class="text-[10px] uppercase tracking-widest text-white/60 font-semibold">Available Balance</p>
+              <p class="text-2xl sm:text-3xl font-normal text-white tabular-nums tracking-tight mt-0.5"><span id="combinedBalanceValue">0.00</span> <span class="text-xs font-semibold text-white/70">AED</span></p>
+            </div>
+            <div class="w-10 h-7 rounded-md bg-gradient-to-br from-amber-200 via-yellow-300 to-amber-500 border border-amber-100/60 shadow-inner flex items-center justify-center shrink-0" aria-hidden="true">
+              <div class="w-6 h-4 border border-amber-800/40 rounded-[2px] grid grid-cols-2">
+                <div class="border-r border-amber-800/35"></div>
+                <div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-xs tabular-nums">
+            <span class="text-white/70">IN <strong id="combinedInValue" class="font-bold text-blue-300 ml-1">0.00</strong></span>
+            <span class="text-white/70">OUT <strong id="combinedOutValue" class="font-bold text-rose-300 ml-1">0.00</strong></span>
+          </div>
+        </div>
+
+        <div id="accountCardsGrid" class="max-w-xl mx-auto w-full space-y-3"></div>
+
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs">
+          <div class="flex items-start justify-between gap-3">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              Top 15 Highest Out Expenses
+            </h2>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200/70 shrink-0">
+              All 3 Accounts
+            </span>
+          </div>
+
+          <div class="mt-2">
+            <span
+              id="top15PeriodBadge"
+              class="inline-block px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700"
+            >
+              Current Month
+            </span>
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-500 mt-2.5">
+            Combined Out totals for the current month across RAK Bank, Tabby Cash &amp; Cash On Hand (excludes Tabby Cash transfers, top-ups &amp; ATM withdrawals)
+          </p>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <span>Top 15 Combined Out</span>
+            <span id="top15SummaryMetric" class="text-slate-600 tabular-nums">0.00</span>
+          </div>
+
+          <div id="top15List" class="mt-4 space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- Transactions View -->
+      <section id="transactionsView" class="hidden space-y-4">
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shadow-2xs">
+          <div>
+            <label for="monthFilter" class="block text-xs font-semibold text-slate-500 mb-1">Month</label>
+            <select id="monthFilter" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900"></select>
+          </div>
+          <div>
+            <label for="accountFilter" class="block text-xs font-semibold text-slate-500 mb-1">Account</label>
+            <select id="accountFilter" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900">
+              <option value="ALL">All Accounts</option>
+              <option value="RAK Bank">RAK Bank</option>
+              <option value="Tabby Cash">Tabby Cash</option>
+              <option value="Cash On Hand">Cash On Hand</option>
+            </select>
+          </div>
+          <div>
+            <label for="typeFilter" class="block text-xs font-semibold text-slate-500 mb-1">Type</label>
+            <select id="typeFilter" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900">
+              <option value="ALL">All Types</option>
+              <option value="IN">In Only</option>
+              <option value="OUT">Out Only</option>
+            </select>
+          </div>
+          <div>
+            <label for="searchInput" class="block text-xs font-semibold text-slate-500 mb-1">Search</label>
+            <input id="searchInput" type="text" placeholder="Description, notes, account..." class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900" />
+          </div>
+        </div>
+
+        <div id="filteredSummary" class="grid grid-cols-3 gap-3"></div>
+        <div id="transactionsMobileList" class="space-y-3 md:hidden"></div>
+
+        <div class="hidden md:block bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-4">Date</th>
+                <th class="py-3.5 px-4">Account</th>
+                <th class="py-3.5 px-4">Description &amp; Notes</th>
+                <th class="py-3.5 px-4 text-right">In</th>
+                <th class="py-3.5 px-4 text-right">Out</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="transactionsTableBody" class="divide-y divide-slate-200/80 text-xs"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div id="txModal" class="hidden fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="txModalTitle" class="text-lg font-bold text-slate-900">Add Transaction</h3>
+        <button id="closeTxModalBtn" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold">Close</button>
+      </div>
+      <form id="txForm" class="space-y-3.5">
+        <input type="hidden" id="txId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="txDate" class="block text-xs font-semibold text-slate-500 mb-1">Date</label>
+            <input id="txDate" type="date" required class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label for="txAccount" class="block text-xs font-semibold text-slate-500 mb-1">Account</label>
+            <select id="txAccount" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900">
+              <option value="RAK Bank">RAK Bank</option>
+              <option value="Tabby Cash">Tabby Cash</option>
+              <option value="Cash On Hand">Cash On Hand</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="txDescription" class="block text-xs font-semibold text-slate-500 mb-1">Description</label>
+          <input id="txDescription" type="text" required placeholder="e.g., Carrefour, Tabby Payments" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900" />
+        </div>
+        <div>
+          <label for="txNotes" class="block text-xs font-semibold text-slate-500 mb-1">Notes</label>
+          <input id="txNotes" type="text" placeholder="Optional details or reference" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="txIn" class="block text-xs font-semibold text-slate-500 mb-1">In (AED)</label>
+            <input id="txIn" type="number" step="0.01" min="0" placeholder="0.00" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label for="txOut" class="block text-xs font-semibold text-slate-500 mb-1">Out (AED)</label>
+            <input id="txOut" type="number" step="0.01" min="0" placeholder="0.00" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-slate-900" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 gap-2">
+          <button id="deleteTxBtn" type="button" class="hidden px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">Delete</button>
+          <div class="flex-1 flex justify-end gap-2">
+            <button id="cancelTxBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Cancel</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-950 text-white hover:bg-slate-800 transition">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Separate PDF Report Download Modal -->
+  <div id="pdfModal" class="hidden fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-sm p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900">Download PDF Report</h3>
+        <button id="closePdfModalBtn" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold">Close</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Choose the month and account you want to include in your statement report.</p>
+      <div class="space-y-3">
+        <div>
+          <label for="pdfMonthSelect" class="block text-xs font-semibold text-slate-500 mb-1">Month</label>
+          <select id="pdfMonthSelect" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900"></select>
+        </div>
+        <div>
+          <label for="pdfAccountSelect" class="block text-xs font-semibold text-slate-500 mb-1">Account</label>
+          <select id="pdfAccountSelect" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900">
+            <option value="ALL">All Accounts (Combined)</option>
+            <option value="RAK Bank">RAK Bank</option>
+            <option value="Tabby Cash">Tabby Cash</option>
+            <option value="Cash On Hand">Cash On Hand</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="cancelPdfBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Cancel</button>
+        <button id="confirmDownloadPdfBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 transition shadow-2xs">Download PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Core App Script (runs immediately with no external module blocking) -->
+  <script>
+    const STORAGE_KEY = "rak_tabby_ledger_v7";
+    const DATA_VERSION = 7;
+    const getCurrentMonth = () => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    };
+    const CURRENT_MONTH = getCurrentMonth();
+    const ACCOUNTS = ["RAK Bank", "Tabby Cash", "Cash On Hand"];
+    const appId = typeof __app_id !== "undefined" && __app_id ? __app_id : "default-app-id";
+
+    const SEED_TRANSACTIONS = [
+      // Copied directly from Monthly_Statement_2026-12_All_Accounts.pdf (115 Entries)
+      { id: "dec-01", date: "2026-12-01", account: "RAK Bank", description: "Opening Balance", notes: "", inAmount: 2096.19, outAmount: 0 },
+      { id: "dec-02", date: "2026-12-01", account: "Tabby Cash", description: "Opening Balance", notes: "", inAmount: 10.52, outAmount: 0 },
+      { id: "dec-03", date: "2026-12-01", account: "Cash On Hand", description: "Opening Balance", notes: "", inAmount: 0.25, outAmount: 0 },
+      { id: "dec-04", date: "2026-12-01", account: "Tabby Cash", description: "Tabby Cash", notes: "Cash Back Rewards", inAmount: 35.36, outAmount: 0 },
+      { id: "dec-05", date: "2026-12-01", account: "RAK Bank", description: "Transfer Tabby Cash", notes: "", inAmount: 0, outAmount: 150.00 },
+      { id: "dec-06", date: "2026-12-01", account: "Tabby Cash", description: "Top Up", notes: "From RAK Bank", inAmount: 150.00, outAmount: 0 },
+      { id: "dec-07", date: "2026-12-01", account: "Tabby Cash", description: "Pasons Supermarket", notes: "Groceries", inAmount: 0, outAmount: 104.14 },
+      { id: "dec-08", date: "2026-12-01", account: "Tabby Cash", description: "Noon", notes: "Dulce Gusto Coffee Capsule", inAmount: 0, outAmount: 61.67 },
+      { id: "dec-09", date: "2026-12-02", account: "RAK Bank", description: "Eating Out", notes: "Chongqing Noodles", inAmount: 0, outAmount: 80.00 },
+      { id: "dec-10", date: "2026-12-03", account: "RAK Bank", description: "Subscription", notes: "Netflix", inAmount: 0, outAmount: 72.78 },
+      { id: "dec-11", date: "2026-12-03", account: "Tabby Cash", description: "Lunch", notes: "Canteen", inAmount: 0, outAmount: 17.00 },
+      { id: "dec-12", date: "2026-12-03", account: "RAK Bank", description: "Metro", notes: "NOL Card", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-13", date: "2026-12-03", account: "RAK Bank", description: "Transfer Tabby Cash", notes: "", inAmount: 0, outAmount: 150.00 },
+      { id: "dec-14", date: "2026-12-03", account: "Tabby Cash", description: "Top up", notes: "From RAK Bank", inAmount: 150.00, outAmount: 0 },
+      { id: "dec-15", date: "2026-12-03", account: "Tabby Cash", description: "Eating Out", notes: "Salvi's Restaurant (Theresa Eastman Br)", inAmount: 0, outAmount: 132.00 },
+      { id: "dec-16", date: "2026-12-03", account: "RAK Bank", description: "Personal Care", notes: "Contact Lense (Serah Opticals)", inAmount: 0, outAmount: 150.00 },
+      { id: "dec-17", date: "2026-12-03", account: "RAK Bank", description: "Bank Charges", notes: "REF:461180039", inAmount: 0, outAmount: 0.19 },
+      { id: "dec-18", date: "2026-12-03", account: "RAK Bank", description: "Transfer Out Bebe Love", notes: "Sent to Aljon Elarde Aguilar", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-19", date: "2026-12-04", account: "RAK Bank", description: "New Era Supermarket", notes: "Groceries", inAmount: 0, outAmount: 33.41 },
+      { id: "dec-20", date: "2026-12-05", account: "RAK Bank", description: "Pet", notes: "Super Worm (Tareek Alnahla)", inAmount: 0, outAmount: 33.00 },
+      { id: "dec-21", date: "2026-12-05", account: "RAK Bank", description: "Eating Out", notes: "Krispy Cream (KKD Ghurair)", inAmount: 0, outAmount: 65.00 },
+      { id: "dec-22", date: "2026-12-06", account: "RAK Bank", description: "Taxi", notes: "Careem Hala Ride", inAmount: 0, outAmount: 30.50 },
+      { id: "dec-23", date: "2026-12-06", account: "Tabby Cash", description: "Lunch", notes: "Canteen", inAmount: 0, outAmount: 15.00 },
+      { id: "dec-24", date: "2026-12-06", account: "RAK Bank", description: "Tabby Payments", notes: "Tabby FZ LLC", inAmount: 0, outAmount: 795.97 },
+      { id: "dec-25", date: "2026-12-07", account: "Tabby Cash", description: "Lunch", notes: "Canteen", inAmount: 0, outAmount: 11.00 },
+      { id: "dec-26", date: "2026-12-07", account: "RAK Bank", description: "Carrefour", notes: "Groceries", inAmount: 0, outAmount: 32.51 },
+      { id: "dec-27", date: "2026-12-07", account: "RAK Bank", description: "Personal Care", notes: "Facial Lotion (CWH Al Ghurair)", inAmount: 0, outAmount: 52.79 },
+      { id: "dec-28", date: "2026-12-07", account: "RAK Bank", description: "Transfer In", notes: "From Jeff Jacinto Concepcion", inAmount: 400.00, outAmount: 0 },
+      { id: "dec-29", date: "2026-12-08", account: "RAK Bank", description: "Eating Out", notes: "Sisig Express Night Market", inAmount: 0, outAmount: 40.95 },
+      { id: "dec-30", date: "2026-12-08", account: "RAK Bank", description: "Eating Out", notes: "Sisig Express Night Market", inAmount: 0, outAmount: 42.00 },
+      { id: "dec-31", date: "2026-12-08", account: "RAK Bank", description: "Ashkanani Supermarket", notes: "Wet wipes, Gillet...", inAmount: 0, outAmount: 27.50 },
+      { id: "dec-32", date: "2026-12-08", account: "RAK Bank", description: "Transfer to Tabby Cash", notes: "", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-33", date: "2026-12-08", account: "Tabby Cash", description: "Top up", notes: "From RAK Bank", inAmount: 100.00, outAmount: 0 },
+      { id: "dec-34", date: "2026-12-08", account: "RAK Bank", description: "Noon", notes: "Kama (35.20 -> billed 46.20)", inAmount: 0, outAmount: 46.20 },
+      { id: "dec-35", date: "2026-12-08", account: "RAK Bank", description: "Ashkanani Supermarket", notes: "Value Date 07-Dec (reconciled)", inAmount: 0, outAmount: 26.00 },
+      { id: "dec-36", date: "2026-12-09", account: "Tabby Cash", description: "Lunch", notes: "Canteen", inAmount: 0, outAmount: 13.00 },
+      { id: "dec-37", date: "2026-12-09", account: "Tabby Cash", description: "Carrefour", notes: "Beef, Fries, Butter", inAmount: 0, outAmount: 55.22 },
+      { id: "dec-38", date: "2026-12-10", account: "RAK Bank", description: "Cash Withdrawal", notes: "ATM 389573/768286", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-39", date: "2026-12-10", account: "Cash On Hand", description: "Cash Received", notes: "ATM Withdrawal", inAmount: 100.00, outAmount: 0 },
+      { id: "dec-40", date: "2026-12-10", account: "Cash On Hand", description: "Haircut", notes: "", inAmount: 0, outAmount: 70.00 },
+      { id: "dec-41", date: "2026-12-10", account: "RAK Bank", description: "Transfer In", notes: "From Aljon Elarde Aguilar", inAmount: 600.00, outAmount: 0 },
+      { id: "dec-42", date: "2026-12-10", account: "RAK Bank", description: "Transfer In", notes: "From Aljon Elarde Aguilar", inAmount: 558.00, outAmount: 0 },
+      { id: "dec-43", date: "2026-12-10", account: "Cash On Hand", description: "Transfer In", notes: "From Rak Bank", inAmount: 100.00, outAmount: 0 },
+      { id: "dec-44", date: "2026-12-11", account: "RAK Bank", description: "Cash Withdrawal", notes: "ATM 730809/992856", inAmount: 0, outAmount: 600.00 },
+      { id: "dec-45", date: "2026-12-11", account: "RAK Bank", description: "Bank Charges", notes: "Switch Fee (UAE/GCC) incl. VAT", inAmount: 0, outAmount: 2.10 },
+      { id: "dec-46", date: "2026-12-11", account: "RAK Bank", description: "Transfer In", notes: "From Aljon Elarde Aguilar", inAmount: 500.00, outAmount: 0 },
+      { id: "dec-47", date: "2026-12-11", account: "RAK Bank", description: "Payroll Benefit", notes: "Rebate incl. VAT", inAmount: 2.10, outAmount: 0 },
+      { id: "dec-48", date: "2026-12-11", account: "RAK Bank", description: "Bank Charges", notes: "Switch Fee (UAE/GCC) incl. VAT", inAmount: 0, outAmount: 2.10 },
+      { id: "dec-49", date: "2026-12-11", account: "RAK Bank", description: "Metro", notes: "RTA-Dubai Metro TVM", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-50", date: "2026-12-11", account: "RAK Bank", description: "Tabby Payments", notes: "Tabby FZ LLC", inAmount: 0, outAmount: 19.72 },
+      { id: "dec-51", date: "2026-12-11", account: "RAK Bank", description: "Transfer to Tabby Cash", notes: "Top up", inAmount: 0, outAmount: 200.00 },
+      { id: "dec-52", date: "2026-12-11", account: "Tabby Cash", description: "Top up", notes: "From RAK Bank (...5007)", inAmount: 200.00, outAmount: 0 },
+      { id: "dec-53", date: "2026-12-11", account: "RAK Bank", description: "Tabby Payments", notes: "Tabby FZ LLC", inAmount: 0, outAmount: 497.18 },
+      { id: "dec-54", date: "2026-12-11", account: "RAK Bank", description: "Tabby Payments", notes: "Tabby FZ LLC", inAmount: 0, outAmount: 40.99 },
+      { id: "dec-55", date: "2026-12-11", account: "Tabby Cash", description: "Lunch", notes: "ADNH Catering LLC (Dining)", inAmount: 0, outAmount: 12.00 },
+      { id: "dec-56", date: "2026-12-11", account: "Tabby Cash", description: "Carrefour Al Ghurair", notes: "Groceries", inAmount: 0, outAmount: 33.87 },
+      { id: "dec-57", date: "2026-12-11", account: "Cash On Hand", description: "Transfer In", notes: "From Rak Bank", inAmount: 600.00, outAmount: 0 },
+      { id: "dec-58", date: "2026-12-12", account: "RAK Bank", description: "Noon", notes: "noon.com", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-59", date: "2026-12-12", account: "Cash On Hand", description: "New Era Supermarket", notes: "", inAmount: 0, outAmount: 70.00 },
+      { id: "dec-60", date: "2026-12-13", account: "RAK Bank", description: "Taxi", notes: "Careem Hala", inAmount: 0, outAmount: 36.00 },
+      { id: "dec-61", date: "2026-12-13", account: "RAK Bank", description: "Day To Day Center", notes: "Dubai", inAmount: 0, outAmount: 184.14 },
+      { id: "dec-62", date: "2026-12-13", account: "Tabby Cash", description: "Lunch", notes: "ADNH Catering LLC (Dining)", inAmount: 0, outAmount: 11.00 },
+      { id: "dec-63", date: "2026-12-13", account: "Tabby Cash", description: "Ashkanani Supermarket", notes: "Groceries", inAmount: 0, outAmount: 5.00 },
+      { id: "dec-64", date: "2026-12-14", account: "RAK Bank", description: "Noon", notes: "Dubai", inAmount: 0, outAmount: 118.00 },
+      { id: "dec-65", date: "2026-12-14", account: "Tabby Cash", description: "Lunch", notes: "ADNH Catering LLC (Dining)", inAmount: 0, outAmount: 15.00 },
+      { id: "dec-66", date: "2026-12-14", account: "Tabby Cash", description: "Ate Maria Paz Pastry", notes: "Dining", inAmount: 0, outAmount: 30.00 },
+      { id: "dec-67", date: "2026-12-14", account: "Tabby Cash", description: "Zutto Suki Ramen", notes: "Dining", inAmount: 0, outAmount: 92.00 },
+      { id: "dec-68", date: "2026-12-14", account: "Tabby Cash", description: "Toot Al Ulleig Foodstuff", notes: "Groceries", inAmount: 0, outAmount: 26.00 },
+      { id: "dec-69", date: "2026-12-15", account: "RAK Bank", description: "Transfer In", notes: "From Jeff Jacinto Concepcion", inAmount: 500.00, outAmount: 0 },
+      { id: "dec-70", date: "2026-12-15", account: "RAK Bank", description: "Lunch", notes: "ADNH Catering LLC", inAmount: 0, outAmount: 16.00 },
+      { id: "dec-71", date: "2026-12-15", account: "RAK Bank", description: "MMI Home Delivery", notes: "Dubai", inAmount: 0, outAmount: 211.00 },
+      { id: "dec-72", date: "2026-12-16", account: "RAK Bank", description: "Carrefour Al Ghurair", notes: "Groceries", inAmount: 0, outAmount: 48.47 },
+      { id: "dec-73", date: "2026-12-16", account: "Tabby Cash", description: "Ashkanani Supermarket", notes: "Qaryat Ashkanani Gnrl (Other)", inAmount: 0, outAmount: 4.75 },
+      { id: "dec-74", date: "2026-12-17", account: "RAK Bank", description: "Transfer In", notes: "From Jeff Jacinto Concepcion", inAmount: 500.00, outAmount: 0 },
+      { id: "dec-75", date: "2026-12-17", account: "RAK Bank", description: "Lunch", notes: "ADNH Catering LLC", inAmount: 0, outAmount: 11.00 },
+      { id: "dec-76", date: "2026-12-17", account: "RAK Bank", description: "Nusaybah Beauty Saloon", notes: "Personal Care", inAmount: 0, outAmount: 38.00 },
+      { id: "dec-77", date: "2026-12-17", account: "RAK Bank", description: "Noor Al Lahaab Events", notes: "Dubai", inAmount: 0, outAmount: 35.75 },
+      { id: "dec-78", date: "2026-12-17", account: "RAK Bank", description: "Day To Day Union", notes: "Dubai", inAmount: 0, outAmount: 23.98 },
+      { id: "dec-79", date: "2026-12-17", account: "Tabby Cash", description: "Lunch", notes: "ADNH Catering LLC (Dining)", inAmount: 0, outAmount: 4.00 },
+      { id: "dec-80", date: "2026-12-17", account: "Cash On Hand", description: "Day to Day Supermarket", notes: "", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-81", date: "2026-12-17", account: "RAK Bank", description: "Withdrawal", notes: "Cash on hand", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-82", date: "2026-12-17", account: "Cash On Hand", description: "Transfer In", notes: "From Rak Bank", inAmount: 100.00, outAmount: 0 },
+      { id: "dec-83", date: "2026-12-18", account: "RAK Bank", description: "Transfer Out", notes: "Sent to Michelle Wee Paje", inAmount: 0, outAmount: 300.00 },
+      { id: "dec-84", date: "2026-12-18", account: "RAK Bank", description: "Bank Charges", notes: "REF:461506234", inAmount: 0, outAmount: 0.19 },
+      { id: "dec-85", date: "2026-12-18", account: "RAK Bank", description: "Lunch", notes: "Abu Dhabi National Hotels Compass", inAmount: 0, outAmount: 15.00 },
+      { id: "dec-86", date: "2026-12-18", account: "RAK Bank", description: "Noon Food LLC", notes: "Dining", inAmount: 0, outAmount: 53.15 },
+      { id: "dec-87", date: "2026-12-18", account: "RAK Bank", description: "Bank Charges", notes: "Service Fee", inAmount: 0, outAmount: 2.10 },
+      { id: "dec-88", date: "2026-12-18", account: "RAK Bank", description: "New Era Supermarket", notes: "", inAmount: 0, outAmount: 390.00 },
+      { id: "dec-89", date: "2026-12-18", account: "Cash On Hand", description: "New Era Supermarket", notes: "", inAmount: 0, outAmount: 390.00 },
+      { id: "dec-90", date: "2026-12-19", account: "RAK Bank", description: "Transfer In", notes: "From Jeff Jacinto Concepcion", inAmount: 500.00, outAmount: 0 },
+      { id: "dec-91", date: "2026-12-19", account: "RAK Bank", description: "Ate Maria Paz Pastry", notes: "Dining", inAmount: 0, outAmount: 68.00 },
+      { id: "dec-92", date: "2026-12-19", account: "RAK Bank", description: "Carrefour", notes: "Groceries", inAmount: 0, outAmount: 31.98 },
+      { id: "dec-93", date: "2026-12-19", account: "RAK Bank", description: "Ashkanani Supermarket", notes: "Groceries", inAmount: 0, outAmount: 15.50 },
+      { id: "dec-94", date: "2026-12-19", account: "RAK Bank", description: "Ashkanani Supermarket", notes: "Groceries", inAmount: 0, outAmount: 12.00 },
+      { id: "dec-95", date: "2026-12-19", account: "Cash On Hand", description: "Cake Delivery", notes: "", inAmount: 0, outAmount: 200.00 },
+      { id: "dec-96", date: "2026-12-19", account: "Cash On Hand", description: "Food Delivery", notes: "Birthday Food", inAmount: 0, outAmount: 450.00 },
+      { id: "dec-97", date: "2026-12-19", account: "Cash On Hand", description: "Transfer In", notes: "From Rak Bank", inAmount: 500.00, outAmount: 0 },
+      { id: "dec-98", date: "2026-12-20", account: "RAK Bank", description: "Google One", notes: "Google AI Plus (400 GB)", inAmount: 0, outAmount: 4.95 },
+      { id: "dec-99", date: "2026-12-20", account: "RAK Bank", description: "Transfer In", notes: "From Jeff Jacinto Concepcion", inAmount: 500.00, outAmount: 0 },
+      { id: "dec-100", date: "2026-12-20", account: "RAK Bank", description: "Transfer In", notes: "From Jeff Jacinto Concepcion", inAmount: 500.00, outAmount: 0 },
+      { id: "dec-101", date: "2026-12-20", account: "RAK Bank", description: "Metro", notes: "NOL Card", inAmount: 0, outAmount: 30.00 },
+      { id: "dec-102", date: "2026-12-20", account: "RAK Bank", description: "Metro", notes: "NOL Card", inAmount: 0, outAmount: 30.00 },
+      { id: "dec-103", date: "2026-12-20", account: "RAK Bank", description: "Eating Out", notes: "MOE", inAmount: 0, outAmount: 99.00 },
+      { id: "dec-104", date: "2026-12-20", account: "RAK Bank", description: "Taxi", notes: "", inAmount: 0, outAmount: 19.00 },
+      { id: "dec-105", date: "2026-12-20", account: "RAK Bank", description: "Eating Out", notes: "Madinat Jumeirah - Pizza", inAmount: 0, outAmount: 65.00 },
+      { id: "dec-106", date: "2026-12-20", account: "RAK Bank", description: "Eating Out", notes: "Madinat Jumeirah - Water", inAmount: 0, outAmount: 30.00 },
+      { id: "dec-107", date: "2026-12-20", account: "RAK Bank", description: "Eating Out", notes: "Madina Jumeirah - Starbucks", inAmount: 0, outAmount: 59.00 },
+      { id: "dec-108", date: "2026-12-20", account: "RAK Bank", description: "Taxi", notes: "Careem going to Marina", inAmount: 0, outAmount: 40.00 },
+      { id: "dec-109", date: "2026-12-20", account: "RAK Bank", description: "Taxi", notes: "Going to Metro", inAmount: 0, outAmount: 14.00 },
+      { id: "dec-110", date: "2026-12-20", account: "RAK Bank", description: "Adjustments", notes: "", inAmount: 0, outAmount: 10.00 },
+      { id: "dec-111", date: "2026-12-20", account: "Cash On Hand", description: "Pet Food", notes: "", inAmount: 0, outAmount: 10.00 },
+      { id: "dec-112", date: "2026-12-21", account: "RAK Bank", description: "Lunch", notes: "Canteen", inAmount: 0, outAmount: 13.00 },
+      { id: "dec-113", date: "2026-12-21", account: "Cash On Hand", description: "Metro", notes: "NOL Card", inAmount: 0, outAmount: 100.00 },
+      { id: "dec-114", date: "2026-12-21", account: "RAK Bank", description: "Noon", notes: "Shop Exchange Gift", inAmount: 0, outAmount: 70.10 },
+      { id: "dec-115", date: "2026-12-21", account: "RAK Bank", description: "Ashkanani Supermarket", notes: "Arwa Water", inAmount: 0, outAmount: 19.50 }
+    ];
+
+    let state = {
+      transactions: [],
+      activeTab: "overview",
+      selectedMonth: CURRENT_MONTH,
+      accountFilter: "ALL",
+      typeFilter: "ALL",
+      searchQuery: "",
+      cloudDocRef: null,
+      uid: null,
+      isWritingCloud: false,
+      deferredInstallPrompt: null,
+      persistCloudFn: null,
+      initCloudFn: null
+    };
+
+    const fmt = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const escapeHtml = (str) => String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+    const monthLabel = (ym) => {
+      const [y, m] = String(ym || CURRENT_MONTH).split("-").map(Number);
+      return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    };
+    const formatShortDate = (iso) => {
+      const [y, m, day] = iso.split("-").map(Number);
+      return new Date(y, (m || 1) - 1, day || 1).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    };
+    const getTodayLocalDate = () => {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    };
+
+    function showToast(msg, tone = "info") {
+      const banner = document.getElementById("toastBanner");
+      const inner = document.getElementById("toastInner");
+      document.getElementById("toastText").textContent = msg;
+      inner.className = "rounded-xl px-4 py-2.5 text-sm font-medium border flex items-center justify-between gap-3 shadow-xs " +
+        (tone === "error" ? "bg-rose-50 border-rose-200 text-rose-900" : "bg-[#FFFDF9] border-emerald-200 text-stone-900");
+      banner.classList.remove("hidden");
+    }
+
+    function setSyncStatus(label, colorClass) {
+      document.getElementById("syncLabel").textContent = label;
+      const dot = document.getElementById("syncDot");
+      const btn = document.getElementById("syncStatusBtn");
+      const isError = colorClass.includes("rose");
+      const isWarn = colorClass.includes("amber");
+      dot.className = `w-1.5 h-1.5 rounded-full ${colorClass}`;
+      btn.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex items-center gap-1.5 transition " +
+        (isError ? "bg-rose-50 border-rose-200/80 text-rose-600" : isWarn ? "bg-amber-50 border-amber-200/80 text-amber-700" : "bg-emerald-50 border-emerald-200/80 text-emerald-700");
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (_) {}
+      return SEED_TRANSACTIONS.slice();
+    }
+
+    function saveLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.transactions)); } catch (_) {}
+    }
+
+    async function persistCloud() {
+      saveLocal();
+      if (typeof state.persistCloudFn === "function") {
+        await state.persistCloudFn();
+      }
+    }
+
+    function computeBalances(list) {
+      const totals = { combined: { in: 0, out: 0, balance: 0 } };
+      ACCOUNTS.forEach((acc) => { totals[acc] = { in: 0, out: 0, balance: 0 }; });
+      list.forEach((tx) => {
+        const inAmt = Number(tx.inAmount || 0);
+        const outAmt = Number(tx.outAmount || 0);
+        if (!totals[tx.account]) totals[tx.account] = { in: 0, out: 0, balance: 0 };
+        totals[tx.account].in += inAmt;
+        totals[tx.account].out += outAmt;
+        totals[tx.account].balance += inAmt - outAmt;
+        totals.combined.in += inAmt;
+        totals.combined.out += outAmt;
+        totals.combined.balance += inAmt - outAmt;
+      });
+      return totals;
+    }
+
+    function isExcludedFromTop15(tx) {
+      const desc = String(tx.description || "").toLowerCase();
+      const notes = String(tx.notes || "").toLowerCase();
+      const combined = `${desc} ${notes}`.trim();
+      const isTabbyTransferOrTopup = desc.includes("tabby cash top up") || desc.includes("tabby top-up") || desc.includes("tabby top up") ||
+        desc.includes("transfer to tabby cash") || desc.includes("transfer tabby cash") || desc.includes("transfer out tabby cash") ||
+        (tx.account === "Tabby Cash" && desc.trim() === "top up");
+      const isRakCashWithdrawal = tx.account === "RAK Bank" &&
+        (combined.includes("cash withdrawal") || combined.includes("withdrawal") || combined.includes("atm") || combined.includes("cash out"));
+      return isTabbyTransferOrTopup || isRakCashWithdrawal;
+    }
+
+    function getAccountBarColor(accountTotals) {
+      const colorMap = { "RAK Bank": "#FDA4AF", "Tabby Cash": "#6EE7B7", "Cash On Hand": "#C4B5FD" };
+      const entries = Object.entries(accountTotals).filter(([, amt]) => amt > 0);
+      if (!entries.length) return "#FDA4AF";
+      if (entries.length === 1) return colorMap[entries[0][0]] || "#FDA4AF";
+      const total = entries.reduce((sum, [, amt]) => sum + amt, 0) || 1;
+      let cursor = 0;
+      const stops = entries.map(([acc, amt]) => {
+        const start = (cursor / total) * 100;
+        cursor += amt;
+        const end = (cursor / total) * 100;
+        return `${colorMap[acc] || "#CBD5E1"} ${start.toFixed(1)}% ${end.toFixed(1)}%`;
+      });
+      return `linear-gradient(90deg, ${stops.join(", ")})`;
+    }
+
+    function renderOverview() {
+      const totals = computeBalances(state.transactions);
+      document.getElementById("combinedBalanceValue").textContent = fmt(totals.combined.balance);
+      document.getElementById("combinedInValue").textContent = fmt(totals.combined.in);
+      document.getElementById("combinedOutValue").textContent = fmt(totals.combined.out);
+
+      const cards = [
+        {
+          label: "RAK Bank",
+          sublabel: "Debit Card •••• 5007",
+          tag: "BANK",
+          cardStyle: "bg-gradient-to-br from-rose-900 via-red-800 to-slate-950 text-white border-red-700/40",
+          inClass: "text-blue-200",
+          outClass: "text-rose-200",
+          data: totals["RAK Bank"]
+        },
+        {
+          label: "Tabby Cash",
+          sublabel: "Wallet Card •••• CASH",
+          tag: "TABBY",
+          cardStyle: "bg-gradient-to-br from-emerald-900 via-teal-800 to-slate-950 text-white border-emerald-700/40",
+          inClass: "text-emerald-200",
+          outClass: "text-rose-200",
+          data: totals["Tabby Cash"]
+        },
+        {
+          label: "Cash On Hand",
+          sublabel: "Physical Cash • AED",
+          tag: "CASH",
+          cardStyle: "bg-gradient-to-br from-violet-900 via-purple-800 to-slate-950 text-white border-violet-700/40",
+          inClass: "text-violet-200",
+          outClass: "text-rose-200",
+          data: totals["Cash On Hand"]
+        }
+      ];
+
+      document.getElementById("accountCardsGrid").innerHTML = cards.map((c) => `
+        <div class="relative overflow-hidden rounded-2xl ${c.cardStyle} border px-5 py-4 sm:px-6 sm:py-5 shadow-md">
+          <div class="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-white/10 blur-xl"></div>
+          <div class="pointer-events-none absolute -left-8 -bottom-12 w-32 h-32 rounded-full bg-black/20 blur-xl"></div>
+
+          <div class="relative flex items-start justify-between gap-2">
+            <div>
+              <p class="text-sm font-bold tracking-wide text-white">${escapeHtml(c.label)}</p>
+              <p class="text-[11px] font-medium tracking-wider text-white/70 mt-0.5">${escapeHtml(c.sublabel)}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <svg class="w-5 h-5 text-white/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+              </svg>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-widest bg-white/15 border border-white/20 text-white">${escapeHtml(c.tag)}</span>
+            </div>
+          </div>
+
+          <div class="relative flex items-center justify-between gap-3 mt-4">
+            <div>
+              <p class="text-[10px] uppercase tracking-widest text-white/60 font-semibold">Available Balance</p>
+              <p class="text-2xl sm:text-3xl font-normal text-white tabular-nums tracking-tight mt-0.5">${fmt(c.data.balance)} <span class="text-xs font-semibold text-white/70">AED</span></p>
+            </div>
+            <div class="w-10 h-7 rounded-md bg-gradient-to-br from-amber-200 via-yellow-300 to-amber-500 border border-amber-100/60 shadow-inner flex items-center justify-center shrink-0" aria-hidden="true">
+              <div class="w-6 h-4 border border-amber-800/40 rounded-[2px] grid grid-cols-2">
+                <div class="border-r border-amber-800/35"></div>
+                <div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-xs tabular-nums">
+            <span class="text-white/70">IN <strong class="font-bold ${c.inClass} ml-1">${fmt(c.data.in)}</strong></span>
+            <span class="text-white/70">OUT <strong class="font-bold ${c.outClass} ml-1">${fmt(c.data.out)}</strong></span>
+          </div>
+        </div>
+      `).join("");
+
+      const currentMonth = getCurrentMonth();
+      document.getElementById("top15PeriodBadge").textContent = `${monthLabel(currentMonth)} (Current Month)`;
+      const allOut = state.transactions.filter((tx) => tx.date && tx.date.startsWith(currentMonth) && Number(tx.outAmount || 0) > 0);
+      const totalAllOut = allOut.reduce((acc, tx) => acc + Number(tx.outAmount || 0), 0);
+      const eligibleOut = allOut.filter((tx) => !isExcludedFromTop15(tx));
+
+      const grouped = new Map();
+      eligibleOut.forEach((tx) => {
+        const key = String(tx.description || "").trim();
+        const outAmt = Number(tx.outAmount || 0);
+        const prev = grouped.get(key) || { description: key, total: 0, count: 0, accountTotals: {} };
+        prev.total += outAmt;
+        prev.count += 1;
+        prev.accountTotals[tx.account] = (prev.accountTotals[tx.account] || 0) + outAmt;
+        grouped.set(key, prev);
+      });
+
+      const top15 = Array.from(grouped.values()).sort((a, b) => b.total - a.total).slice(0, 15);
+      const top15Sum = top15.reduce((acc, item) => acc + item.total, 0);
+      const pctOfOut = totalAllOut > 0 ? ((top15Sum / totalAllOut) * 100).toFixed(1) : "0.0";
+      document.getElementById("top15SummaryMetric").textContent = `${fmt(top15Sum)} (${pctOfOut}% of Out)`;
+
+      const listEl = document.getElementById("top15List");
+      if (!top15.length) {
+        listEl.innerHTML = `<p class="text-sm text-slate-500 py-4 text-center">No eligible Out expenses recorded for ${escapeHtml(monthLabel(currentMonth))} yet.</p>`;
+        return;
+      }
+      const maxVal = top15[0].total || 1;
+      listEl.innerHTML = top15.map((item, idx) => {
+        const pct = Math.max(4, Math.round((item.total / maxVal) * 100));
+        const entryLabel = item.count === 1 ? "(1 Entry)" : `(${item.count} Entries)`;
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-baseline justify-between gap-2 text-sm">
+              <div class="min-w-0 truncate">
+                <span class="text-slate-400 font-bold mr-2">#${idx + 1}</span>
+                <span class="font-semibold text-slate-900">${escapeHtml(item.description)}</span>
+                <span class="text-slate-500 text-xs ml-1">- ${entryLabel}</span>
+              </div>
+              <span class="font-bold text-slate-900 tabular-nums shrink-0">${fmt(item.total)} AED</span>
+            </div>
+            <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full" style="width:${pct}%;background:${getAccountBarColor(item.accountTotals)}"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function populateMonthFilter() {
+      const months = new Set([CURRENT_MONTH]);
+      state.transactions.forEach((tx) => { if (tx.date && tx.date.length >= 7) months.add(tx.date.slice(0, 7)); });
+      const sorted = Array.from(months).sort().reverse();
+      document.getElementById("monthFilter").innerHTML = sorted.map((ym) =>
+        `<option value="${ym}" ${ym === state.selectedMonth ? "selected" : ""}>${monthLabel(ym)}${ym === CURRENT_MONTH ? " (Current)" : ""}</option>`
+      ).join("");
+    }
+
+    function getFilteredTransactions() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return state.transactions.filter((tx) => {
+        if (state.selectedMonth && !tx.date.startsWith(state.selectedMonth)) return false;
+        if (state.accountFilter !== "ALL" && tx.account !== state.accountFilter) return false;
+        if (state.typeFilter === "IN" && !(Number(tx.inAmount || 0) > 0)) return false;
+        if (state.typeFilter === "OUT" && !(Number(tx.outAmount || 0) > 0)) return false;
+        if (q && !`${tx.description} ${tx.notes || ""} ${tx.account} ${tx.date}`.toLowerCase().includes(q)) return false;
+        return true;
+      }).sort((a, b) => {
+        if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+        return state.transactions.indexOf(b) - state.transactions.indexOf(a);
+      });
+    }
+
+    function renderTransactions() {
+      populateMonthFilter();
+      const filtered = getFilteredTransactions();
+      let sumIn = 0, sumOut = 0;
+      filtered.forEach((tx) => { sumIn += Number(tx.inAmount || 0); sumOut += Number(tx.outAmount || 0); });
+
+      document.getElementById("filteredSummary").innerHTML = `
+        <div class="rounded-xl bg-[#FFFDF9] border border-stone-200/90 p-3 shadow-xs"><p class="text-[11px] text-stone-500 uppercase font-semibold">Entries</p><p class="text-base font-bold text-stone-900 tabular-nums">${filtered.length}</p></div>
+        <div class="rounded-xl bg-[#FFFDF9] border border-stone-200/90 p-3 shadow-xs"><p class="text-[11px] text-stone-500 uppercase font-semibold">Total In</p><p class="text-base font-bold text-emerald-700 tabular-nums">+${fmt(sumIn)}</p></div>
+        <div class="rounded-xl bg-[#FFFDF9] border border-stone-200/90 p-3 shadow-xs"><p class="text-[11px] text-stone-500 uppercase font-semibold">Total Out</p><p class="text-base font-bold text-rose-700 tabular-nums">-${fmt(sumOut)}</p></div>
+      `;
+
+      const accountBadgeClass = (account) =>
+        account === "RAK Bank" ? "bg-red-100 text-red-700 border-red-200" :
+        account === "Tabby Cash" ? "bg-green-100 text-green-700 border-green-200" :
+        account === "Cash On Hand" ? "bg-violet-100 text-violet-700 border-violet-200" :
+        "bg-stone-100 text-stone-800 border-stone-200/70";
+
+      const accountRowBgClass = (account) =>
+        account === "RAK Bank" ? "bg-rose-50/80 hover:bg-rose-100/70" :
+        account === "Tabby Cash" ? "bg-emerald-50/80 hover:bg-emerald-100/70" :
+        account === "Cash On Hand" ? "bg-violet-50/80 hover:bg-violet-100/70" :
+        "bg-[#FFFDF9] hover:bg-[#F4EFE6]/60";
+
+      const accountCardBgClass = (account) =>
+        account === "RAK Bank" ? "bg-rose-50/90 border-rose-200/80" :
+        account === "Tabby Cash" ? "bg-emerald-50/90 border-emerald-200/80" :
+        account === "Cash On Hand" ? "bg-violet-50/90 border-violet-200/80" :
+        "bg-[#FFFDF9] border-stone-200/90";
+
+      document.getElementById("transactionsTableBody").innerHTML = filtered.map((tx) => `
+        <tr class="${accountRowBgClass(tx.account)} transition">
+          <td class="py-2.5 px-3 whitespace-nowrap text-xs text-stone-700">${escapeHtml(formatShortDate(tx.date))}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${accountBadgeClass(tx.account)}">${escapeHtml(tx.account)}</span></td>
+          <td class="py-2.5 px-3">
+            <div class="text-base font-normal text-stone-700">${escapeHtml(tx.description)}</div>
+            <div class="text-sm font-normal text-stone-500 mt-0.5">Notes: ${tx.notes ? escapeHtml(tx.notes) : "<span class='text-stone-400'>—</span>"}</div>
+          </td>
+          <td class="py-2.5 px-3 text-right text-xs font-semibold text-emerald-700 tabular-nums">${Number(tx.inAmount) > 0 ? `+${fmt(tx.inAmount)}` : ""}</td>
+          <td class="py-2.5 px-3 text-right text-xs font-semibold text-rose-700 tabular-nums">${Number(tx.outAmount) > 0 ? `-${fmt(tx.outAmount)}` : ""}</td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap"><button type="button" data-edit-id="${escapeHtml(tx.id)}" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-white/80 hover:bg-white text-stone-800 border border-stone-200/70">Edit</button></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("transactionsMobileList").innerHTML = filtered.map((tx) => `
+        <div class="rounded-2xl border ${accountCardBgClass(tx.account)} p-3 space-y-1.5 shadow-xs">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-stone-500">
+            <span>${escapeHtml(formatShortDate(tx.date))} &bull; <span class="inline-block px-1.5 py-0.5 rounded-md font-semibold border ${accountBadgeClass(tx.account)}">${escapeHtml(tx.account)}</span></span>
+            <button type="button" data-edit-id="${escapeHtml(tx.id)}" class="px-2 py-0.5 rounded-lg font-semibold bg-white/80 hover:bg-white text-stone-800 border border-stone-200/70">Edit</button>
+          </div>
+          <div class="text-base font-normal text-stone-700">${escapeHtml(tx.description)}</div>
+          <div class="text-sm font-normal text-stone-500">Notes: ${tx.notes ? escapeHtml(tx.notes) : "—"}</div>
+          <div class="flex items-center justify-end gap-3 pt-0.5 text-xs font-bold tabular-nums text-right">
+            ${Number(tx.inAmount) > 0 ? `<span class="text-emerald-700">In: +${fmt(tx.inAmount)}</span>` : ""}
+            ${Number(tx.outAmount) > 0 ? `<span class="text-rose-700">Out: -${fmt(tx.outAmount)}</span>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isOverview = tab === "overview";
+      document.getElementById("overviewView").classList.toggle("hidden", !isOverview);
+      document.getElementById("transactionsView").classList.toggle("hidden", isOverview);
+      document.getElementById("tabOverview").className = isOverview ? "py-3 text-sm font-semibold text-slate-900 border-b-2 border-slate-950 transition" : "py-3 text-sm font-semibold text-slate-500 hover:text-slate-900 border-b-2 border-transparent transition";
+      document.getElementById("tabTransactions").className = !isOverview ? "py-3 text-sm font-semibold text-slate-900 border-b-2 border-slate-950 transition" : "py-3 text-sm font-semibold text-slate-500 hover:text-slate-900 border-b-2 border-transparent transition";
+      if (isOverview) renderOverview(); else renderTransactions();
+    }
+
+    function openTxModal(tx = null) {
+      const modal = document.getElementById("txModal");
+      const deleteBtn = document.getElementById("deleteTxBtn");
+      document.getElementById("txModalTitle").textContent = tx ? "Edit Transaction" : "Add Transaction";
+      document.getElementById("txId").value = tx ? tx.id : "";
+      document.getElementById("txDate").value = tx ? tx.date : getTodayLocalDate();
+      document.getElementById("txAccount").value = tx ? tx.account : "RAK Bank";
+      document.getElementById("txDescription").value = tx ? tx.description : "";
+      document.getElementById("txNotes").value = tx ? (tx.notes || "") : "";
+      document.getElementById("txIn").value = tx && tx.inAmount ? Number(tx.inAmount).toFixed(2) : "";
+      document.getElementById("txOut").value = tx && tx.outAmount ? Number(tx.outAmount).toFixed(2) : "";
+      deleteBtn.classList.toggle("hidden", !tx);
+      modal.classList.remove("hidden");
+    }
+
+    function closeTxModal() { document.getElementById("txModal").classList.add("hidden"); }
+
+    function openPdfModal() {
+      const months = new Set([CURRENT_MONTH]);
+      state.transactions.forEach((tx) => { if (tx.date && tx.date.length >= 7) months.add(tx.date.slice(0, 7)); });
+      const sorted = Array.from(months).sort().reverse();
+      document.getElementById("pdfMonthSelect").innerHTML = sorted.map((ym) =>
+        `<option value="${ym}" ${ym === (state.selectedMonth || CURRENT_MONTH) ? "selected" : ""}>${monthLabel(ym)}${ym === CURRENT_MONTH ? " (Current)" : ""}</option>`
+      ).join("");
+      document.getElementById("pdfAccountSelect").value = state.accountFilter || "ALL";
+      document.getElementById("pdfModal").classList.remove("hidden");
+    }
+
+    function closePdfModal() { document.getElementById("pdfModal").classList.add("hidden"); }
+
+    function downloadPdfReport() {
+      try {
+        const { jsPDF } = window.jspdf;
+        const docPdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+        const pageW = docPdf.internal.pageSize.getWidth();
+        const pageH = docPdf.internal.pageSize.getHeight();
+        const margin = 14;
+        const contentW = pageW - margin * 2;
+
+        const ym = document.getElementById("pdfMonthSelect").value || state.selectedMonth || CURRENT_MONTH;
+        const accFilter = document.getElementById("pdfAccountSelect").value || "ALL";
+        const [yearNum, monthNum] = ym.split("-").map(Number);
+        const lastDay = new Date(yearNum, monthNum, 0).getDate();
+        const periodStart = `${ym}-01`;
+        const periodEnd = `${ym}-${String(lastDay).padStart(2, "0")}`;
+
+        // Sort chronologically for accurate bank-statement running balance
+        const allForAccount = state.transactions
+          .filter((tx) => accFilter === "ALL" || tx.account === accFilter)
+          .slice()
+          .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : state.transactions.indexOf(a) - state.transactions.indexOf(b)));
+
+        let openingBalance = 0;
+        const entries = [];
+        allForAccount.forEach((tx) => {
+          const inAmt = Number(tx.inAmount || 0);
+          const outAmt = Number(tx.outAmount || 0);
+          if (tx.date < periodStart) {
+            openingBalance += inAmt - outAmt;
+          } else if (tx.date >= periodStart && tx.date <= periodEnd) {
+            entries.push(tx);
+          }
+        });
+
+        const totals = computeBalances(entries);
+        const totalIn = totals.combined.in;
+        const totalOut = totals.combined.out;
+        const closingBalance = openingBalance + totalIn - totalOut;
+        const generatedOn = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+        const accountTitle = accFilter === "ALL" ? "All Accounts (Combined)" : accFilter;
+
+        const drawHeader = () => {
+          // Dark navy bank statement header band
+          docPdf.setFillColor(15, 23, 42);
+          docPdf.rect(0, 0, pageW, 28, "F");
+          docPdf.setTextColor(255, 255, 255);
+          docPdf.setFont("helvetica", "bold");
+          docPdf.setFontSize(16);
+          docPdf.text("ACCOUNT BALANCE LEDGER", margin, 12.5);
+          docPdf.setFont("helvetica", "normal");
+          docPdf.setFontSize(9);
+          docPdf.setTextColor(203, 213, 225);
+          docPdf.text("MONTHLY ACCOUNT STATEMENT", margin, 19);
+
+          docPdf.setFont("helvetica", "bold");
+          docPdf.setFontSize(10);
+          docPdf.setTextColor(255, 255, 255);
+          docPdf.text(monthLabel(ym).toUpperCase(), pageW - margin, 12.5, { align: "right" });
+          docPdf.setFont("helvetica", "normal");
+          docPdf.setFontSize(8);
+          docPdf.setTextColor(203, 213, 225);
+          docPdf.text(`Issued: ${generatedOn}`, pageW - margin, 19, { align: "right" });
+        };
+
+        const drawTableHeader = (yPos) => {
+          docPdf.setFillColor(241, 245, 249);
+          docPdf.setDrawColor(203, 213, 225);
+          docPdf.rect(margin, yPos, contentW, 8, "FD");
+          docPdf.setTextColor(51, 65, 85);
+          docPdf.setFont("helvetica", "bold");
+          docPdf.setFontSize(7.5);
+          docPdf.text("DATE", margin + 2, yPos + 5.2);
+          docPdf.text("ACCOUNT", margin + 22, yPos + 5.2);
+          docPdf.text("DESCRIPTION / NOTES", margin + 45, yPos + 5.2);
+          docPdf.text("WITHDRAWAL", margin + 129, yPos + 5.2, { align: "right" });
+          docPdf.text("DEPOSIT", margin + 154, yPos + 5.2, { align: "right" });
+          docPdf.text("BALANCE", pageW - margin - 2, yPos + 5.2, { align: "right" });
+          return yPos + 8;
+        };
+
+        drawHeader();
+
+        // Statement details box
+        let y = 34;
+        docPdf.setFillColor(248, 250, 252);
+        docPdf.setDrawColor(226, 232, 240);
+        docPdf.roundedRect(margin, y, contentW, 18, 2, 2, "FD");
+        docPdf.setFontSize(8);
+        docPdf.setTextColor(100, 116, 139);
+        docPdf.setFont("helvetica", "bold");
+        docPdf.text("ACCOUNT:", margin + 4, y + 6.5);
+        docPdf.text("STATEMENT PERIOD:", margin + 4, y + 12.5);
+        docPdf.text("CURRENCY:", pageW - margin - 45, y + 6.5);
+        docPdf.text("TOTAL ENTRIES:", pageW - margin - 45, y + 12.5);
+
+        docPdf.setFont("helvetica", "normal");
+        docPdf.setTextColor(15, 23, 42);
+        docPdf.text(accountTitle, margin + 22, y + 6.5);
+        docPdf.text(`${periodStart} to ${periodEnd}`, margin + 35, y + 12.5);
+        docPdf.text("AED", pageW - margin - 4, y + 6.5, { align: "right" });
+        docPdf.text(String(entries.length), pageW - margin - 4, y + 12.5, { align: "right" });
+
+        // Account Summary 4-column box
+        y += 23;
+        docPdf.setFont("helvetica", "bold");
+        docPdf.setFontSize(9.5);
+        docPdf.setTextColor(15, 23, 42);
+        docPdf.text("Account Summary", margin, y + 4);
+        y += 6.5;
+
+        const boxW = (contentW - 6) / 4;
+        const summaryCards = [
+          { label: "OPENING BALANCE", val: fmt(openingBalance), color: [15, 23, 42] },
+          { label: "TOTAL DEPOSITS (IN)", val: `+${fmt(totalIn)}`, color: [4, 120, 87] },
+          { label: "TOTAL WITHDRAWALS", val: `-${fmt(totalOut)}`, color: [190, 18, 60] },
+          { label: "CLOSING BALANCE", val: fmt(closingBalance), color: [15, 23, 42] }
+        ];
+        summaryCards.forEach((card, i) => {
+          const x = margin + i * (boxW + 2);
+          docPdf.setFillColor(i === 3 ? 241 : 255, i === 3 ? 245 : 255, i === 3 ? 249 : 255);
+          docPdf.setDrawColor(203, 213, 225);
+          docPdf.roundedRect(x, y, boxW, 15, 1.5, 1.5, "FD");
+          docPdf.setFont("helvetica", "bold");
+          docPdf.setFontSize(6.5);
+          docPdf.setTextColor(100, 116, 139);
+          docPdf.text(card.label, x + 3, y + 5);
+          docPdf.setFontSize(10);
+          docPdf.setTextColor(...card.color);
+          docPdf.text(`${card.val}`, x + 3, y + 11.5);
+        });
+
+        // Transactions Table
+        y += 22;
+        docPdf.setFont("helvetica", "bold");
+        docPdf.setFontSize(9.5);
+        docPdf.setTextColor(15, 23, 42);
+        docPdf.text("Transaction Details", margin, y);
+        y += 3;
+        y = drawTableHeader(y);
+
+        let running = openingBalance;
+        if (!entries.length) {
+          docPdf.setFont("helvetica", "italic");
+          docPdf.setFontSize(8.5);
+          docPdf.setTextColor(100, 116, 139);
+          docPdf.text("No transactions recorded for this statement period.", margin + 2, y + 8);
+          y += 12;
+        } else {
+          entries.forEach((tx, idx) => {
+            const inAmt = Number(tx.inAmount || 0);
+            const outAmt = Number(tx.outAmount || 0);
+            running += inAmt - outAmt;
+
+            const descText = `${tx.description || ""}${tx.notes ? ` - ${tx.notes}` : ""}`;
+            const wrappedDesc = docPdf.splitTextToSize(descText, 64);
+            const rowH = Math.max(7, wrappedDesc.length * 3.8 + 3.2);
+
+            if (y + rowH > pageH - 18) {
+              docPdf.addPage();
+              drawHeader();
+              y = 35;
+              y = drawTableHeader(y);
+            }
+
+            if (idx % 2 === 1) {
+              docPdf.setFillColor(248, 250, 252);
+              docPdf.rect(margin, y, contentW, rowH, "F");
+            }
+            docPdf.setDrawColor(226, 232, 240);
+            docPdf.line(margin, y + rowH, pageW - margin, y + rowH);
+
+            docPdf.setFont("helvetica", "normal");
+            docPdf.setFontSize(7.5);
+            docPdf.setTextColor(51, 65, 85);
+            docPdf.text(tx.date || "", margin + 2, y + 4.8);
+            docPdf.text(tx.account || "", margin + 22, y + 4.8);
+            docPdf.setTextColor(15, 23, 42);
+            docPdf.text(wrappedDesc, margin + 45, y + 4.8);
+
+            if (outAmt > 0) {
+              docPdf.setTextColor(190, 18, 60);
+              docPdf.text(`-${fmt(outAmt)}`, margin + 129, y + 4.8, { align: "right" });
+            }
+            if (inAmt > 0) {
+              docPdf.setTextColor(4, 120, 87);
+              docPdf.text(`+${fmt(inAmt)}`, margin + 154, y + 4.8, { align: "right" });
+            }
+            docPdf.setFont("helvetica", "bold");
+            docPdf.setTextColor(15, 23, 42);
+            docPdf.text(fmt(running), pageW - margin - 2, y + 4.8, { align: "right" });
+
+            y += rowH;
+          });
+        }
+
+        // Page-numbered footers
+        const pageCount = docPdf.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i += 1) {
+          docPdf.setPage(i);
+          docPdf.setFont("helvetica", "normal");
+          docPdf.setFontSize(7.5);
+          docPdf.setTextColor(148, 163, 184);
+          docPdf.text("Generated by Account Balance Ledger", margin, pageH - 8);
+          docPdf.text(`Page ${i} of ${pageCount}`, pageW - margin, pageH - 8, { align: "right" });
+        }
+
+        const safeAccount = accFilter === "ALL" ? "All_Accounts" : accFilter.replace(/\s+/g, "_");
+        docPdf.save(`Monthly_Statement_${ym}_${safeAccount}.pdf`);
+        closePdfModal();
+        showToast("PDF statement downloaded.");
+      } catch (err) {
+        showToast("Could not generate PDF. Please try again.", "error");
+      }
+    }
+
+    function updateBalanceToggleUI() {
+      const label = document.getElementById("toggleBalancesLabel");
+      const icon = document.getElementById("toggleBalancesIcon");
+      if (!label || !icon) return;
+      if (state.balancesHidden) {
+        label.textContent = "Show";
+        icon.innerHTML = `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line>`;
+      } else {
+        label.textContent = "Hide";
+        icon.innerHTML = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>`;
+      }
+    }
+
+    function bindEvents() {
+      document.getElementById("tabOverview").addEventListener("click", () => switchTab("overview"));
+      document.getElementById("tabTransactions").addEventListener("click", () => switchTab("transactions"));
+      document.getElementById("openAddModalBtn").addEventListener("click", () => openTxModal(null));
+      document.getElementById("closeTxModalBtn").addEventListener("click", closeTxModal);
+      document.getElementById("cancelTxBtn").addEventListener("click", closeTxModal);
+      document.getElementById("pdfReportBtn").addEventListener("click", openPdfModal);
+      document.getElementById("closePdfModalBtn").addEventListener("click", closePdfModal);
+      document.getElementById("cancelPdfBtn").addEventListener("click", closePdfModal);
+      document.getElementById("confirmDownloadPdfBtn").addEventListener("click", downloadPdfReport);
+      document.getElementById("toastCloseBtn").addEventListener("click", () => document.getElementById("toastBanner").classList.add("hidden"));
+
+      document.getElementById("installAppBtn").addEventListener("click", async () => {
+        if (!state.deferredInstallPrompt) return;
+        state.deferredInstallPrompt.prompt();
+        await state.deferredInstallPrompt.userChoice.catch(() => {});
+        state.deferredInstallPrompt = null;
+        document.getElementById("installAppBtn").classList.add("hidden");
+      });
+
+      document.getElementById("syncStatusBtn").addEventListener("click", () => {
+        if (!state.cloudDocRef || !state.uid) {
+          if (typeof state.initCloudFn === "function") state.initCloudFn();
+        } else {
+          persistCloud();
+        }
+      });
+
+      document.getElementById("monthFilter").addEventListener("change", (e) => { state.selectedMonth = e.target.value; renderTransactions(); renderOverview(); });
+      document.getElementById("accountFilter").addEventListener("change", (e) => { state.accountFilter = e.target.value; renderTransactions(); });
+      document.getElementById("typeFilter").addEventListener("change", (e) => { state.typeFilter = e.target.value; renderTransactions(); });
+      document.getElementById("searchInput").addEventListener("input", (e) => { state.searchQuery = e.target.value; renderTransactions(); });
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-edit-id]");
+        if (!btn) return;
+        const found = state.transactions.find((t) => t.id === btn.dataset.editId);
+        if (found) openTxModal(found);
+      });
+
+      document.getElementById("txForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const id = document.getElementById("txId").value || `tx-${Date.now()}`;
+        const record = {
+          id,
+          date: document.getElementById("txDate").value,
+          account: document.getElementById("txAccount").value,
+          description: document.getElementById("txDescription").value.trim(),
+          notes: document.getElementById("txNotes").value.trim(),
+          inAmount: Number(document.getElementById("txIn").value || 0),
+          outAmount: Number(document.getElementById("txOut").value || 0)
+        };
+        const idx = state.transactions.findIndex((t) => t.id === id);
+        if (idx >= 0) state.transactions[idx] = record; else state.transactions.push(record);
+        closeTxModal();
+        renderOverview();
+        renderTransactions();
+        await persistCloud();
+        showToast("Transaction saved.");
+      });
+
+      document.getElementById("deleteTxBtn").addEventListener("click", async () => {
+        const id = document.getElementById("txId").value;
+        if (!id) return;
+        state.transactions = state.transactions.filter((t) => t.id !== id);
+        closeTxModal();
+        renderOverview();
+        renderTransactions();
+        await persistCloud();
+        showToast("Transaction deleted.");
+      });
+    }
+
+    function registerPwa() {
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        document.getElementById("installAppBtn").classList.remove("hidden");
+      });
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+    }
+
+    // Boot UI immediately so balances & Top 15 always render even offline or if Firebase CDN is blocked
+    state.transactions = loadLocal();
+    saveLocal();
+    bindEvents();
+    renderOverview();
+    renderTransactions();
+    registerPwa();
+  </script>
+
+  <!-- Firebase Cloud Sync Module (non-blocking) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+    // Paste your Firebase web app config below so GitHub Pages shows "Cloud Synced".
+    // Get it from: Firebase Console -> Project Settings -> Your apps -> Web app (</>) -> firebaseConfig
+    const GITHUB_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAdODiDFs7UL348soVlTQQvR5LSbaYH5zI",
+      authDomain: "account-balance-ledger.firebaseapp.com",
+      projectId: "account-balance-ledger",
+      storageBucket: "account-balance-ledger.firebasestorage.app",
+      messagingSenderId: "1069709914816",
+      appId: "1:1069709914816:web:b97cc3ea2fc3a845d73325",
+      measurementId: "G-53P3Z6K1K8"
+    };
+
+    const isPlaceholderConfig = (cfg) =>
+      !cfg || !cfg.apiKey || String(cfg.apiKey).startsWith("PASTE_");
+
+    const resolvedFirebaseConfig = (() => {
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        try {
+          return JSON.parse(__firebase_config);
+        } catch (err) {
+          console.warn("Invalid __firebase_config:", err);
+        }
+      }
+      return isPlaceholderConfig(GITHUB_FIREBASE_CONFIG) ? null : GITHUB_FIREBASE_CONFIG;
+    })();
+
+    async function writeToCloud() {
+      if (!state.cloudDocRef || !state.uid) return;
+      try {
+        state.isWritingCloud = true;
+        setSyncStatus("Syncing...", "bg-amber-500");
+        await setDoc(state.cloudDocRef, {
+          transactions: state.transactions,
+          dataVersion: DATA_VERSION,
+          updatedAt: Date.now()
+        });
+        setSyncStatus("Cloud Synced", "bg-emerald-500");
+      } catch (err) {
+        console.warn("Cloud write failed:", err);
+        setSyncStatus("Local Mode", "bg-rose-500");
+      } finally {
+        state.isWritingCloud = false;
+      }
+    }
+
+    async function initCloud() {
+      if (!resolvedFirebaseConfig) {
+        setSyncStatus("Local Mode", "bg-rose-500");
+        return;
+      }
+      try {
+        setSyncStatus("Connecting...", "bg-amber-500");
+        const app = initializeApp(resolvedFirebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          if (!user) return;
+          state.uid = user.uid;
+          state.cloudDocRef = doc(db, "artifacts", appId, "users", user.uid, "ledger", "main");
+
+          onSnapshot(state.cloudDocRef, (snap) => {
+            if (state.isWritingCloud) return;
+            if (snap.exists()) {
+              const data = snap.data() || {};
+              const remoteVersion = Number(data.dataVersion || 0);
+              const remoteTx = Array.isArray(data.transactions) ? data.transactions : [];
+
+              if (remoteVersion >= DATA_VERSION && remoteTx.length) {
+                state.transactions = remoteTx;
+                saveLocal();
+                renderOverview();
+                renderTransactions();
+                setSyncStatus("Cloud Synced", "bg-emerald-500");
+              } else {
+                // Upgrade older cloud copy with current local v7 reconciled transactions
+                writeToCloud();
+              }
+            } else {
+              // First-time cloud save
+              writeToCloud();
+            }
+          }, (err) => {
+            console.warn("Cloud listener error:", err);
+            setSyncStatus("Local Mode", "bg-rose-500");
+          });
+        });
+      } catch (err) {
+        console.warn("Firebase init failed:", err);
+        setSyncStatus("Local Mode", "bg-rose-500");
+      }
+    }
+
+    state.persistCloudFn = writeToCloud;
+    state.initCloudFn = initCloud;
+    initCloud();
+  </script>
+</body>
+</html>
